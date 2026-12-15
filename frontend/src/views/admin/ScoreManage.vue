@@ -28,20 +28,14 @@
         <el-select v-model="query.courseName" placeholder="全部课程" clearable style="width: 180px">
           <el-option v-for="item in courseOptions" :key="item.courseId" :label="item.courseName" :value="item.courseName" />
         </el-select>
-        <el-input-number
+        <el-input
           v-model="query.minScore"
-          :min="0"
-          :max="100"
-          :controls="false"
           placeholder="最低分"
           style="width: 100px"
         />
         <span class="range-split">-</span>
-        <el-input-number
+        <el-input
           v-model="query.maxScore"
-          :min="0"
-          :max="100"
-          :controls="false"
           placeholder="最高分"
           style="width: 100px"
         />
@@ -195,7 +189,8 @@ function scoreClass(score) {
 
 const exporting = ref(false)
 async function exportExcel() {
-  const filters = { ...query }
+  const filters = scoreFilters()
+  if (!filters) return
   exporting.value = true
   try {
     const { collectScores, downloadScores } = await import('@/utils/scoreExcel')
@@ -210,10 +205,39 @@ async function exportExcel() {
   }
 }
 
+function scoreFilters() {
+  const filters = { ...query }
+  for (const [key, label] of [['minScore', '最低分'], ['maxScore', '最高分']]) {
+    const raw = filters[key]
+    if (raw == null || (typeof raw === 'string' && !raw.trim())) {
+      filters[key] = null
+      continue
+    }
+    if ((typeof raw !== 'number' && typeof raw !== 'string') ||
+        (typeof raw === 'string' && !/^\d+(\.\d+)?$/.test(raw.trim()))) {
+      ElMessage.warning(`${label}须为 0-100 之间的有效数字`)
+      return null
+    }
+    const value = Number(raw)
+    if (!Number.isFinite(value) || value < 0 || value > 100) {
+      ElMessage.warning(`${label}须为 0-100 之间的有效数字`)
+      return null
+    }
+    filters[key] = value
+  }
+  if (filters.minScore !== null && filters.maxScore !== null && filters.minScore > filters.maxScore) {
+    ElMessage.warning('最低分不能高于最高分')
+    return null
+  }
+  return filters
+}
+
 async function load() {
+  const filters = scoreFilters()
+  if (!filters) return
   loading.value = true
   try {
-    const data = await pageScores({ ...query })
+    const data = await pageScores(filters)
     rows.value = data.records
     total.value = data.total
   } finally {
@@ -222,6 +246,7 @@ async function load() {
 }
 
 function search() {
+  if (!scoreFilters()) return
   query.page = 1
   load()
 }
