@@ -35,8 +35,13 @@
       </div>
     </div>
 
+    <div class="course-filter">
+      <el-input v-model="keyword" clearable placeholder="输入课程名称搜索" class="search-input" />
+      <span>匹配 {{ filteredCourses.length }} 门课程</span>
+    </div>
+
     <div v-loading="loading" class="course-grid">
-      <div v-for="course in courses" :key="course.courseId" class="course-card">
+      <div v-for="course in filteredCourses" :key="course.courseId" class="course-card">
         <div class="course-cover">
           <span class="course-code">{{ course.courseName.slice(0, 2) }}</span>
           <el-tag effect="dark" size="small" round>{{ course.courseCredit }} 学分</el-tag>
@@ -59,6 +64,7 @@
       </div>
 
       <el-empty v-if="!loading && courses.length === 0" description="暂无授课课程，请联系管理员分配课程" class="empty-block" />
+      <el-empty v-else-if="!loading && filteredCourses.length === 0" description="没有匹配的课程" class="empty-block" />
     </div>
   </div>
 </template>
@@ -74,6 +80,12 @@ const router = useRouter()
 const store = useUserStore()
 const loading = ref(false)
 const courses = ref([])
+const keyword = ref('')
+
+const filteredCourses = computed(() => {
+  const search = keyword.value.trim().toLowerCase()
+  return search ? courses.value.filter(course => course.courseName.toLowerCase().includes(search)) : [...courses.value]
+})
 
 const totalCredit = computed(() => courses.value.reduce((sum, item) => sum + (item.courseCredit || 0), 0))
 const totalHours = computed(() => courses.value.reduce((sum, item) => sum + (item.courseHours || 0), 0))
@@ -93,6 +105,17 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.course-filter {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.search-input { max-width: 320px; }
+
 .stat-card .value.name {
   font-size: 22px;
 }
