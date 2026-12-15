@@ -152,7 +152,7 @@ public class AuthService {
         Validate.maxLength(stuName, 30, "姓名长度不能超过 30 个字符");
         Validate.notBlank(phone, "请输入手机号");
         Validate.isTrue(phone.matches("^1[3-9]\\d{9}$"), "手机号格式不正确");
-        Validate.isTrue(password.length() >= 6 && password.length() <= 20, "密码长度需为 6-20 位");
+        Validate.password(password, "密码长度需为 6-20 位");
         Validate.isTrue(password.equals(confirm), "两次输入的密码不一致");
         Validate.maxLength(stuClass, 20, "班级长度不能超过 20 个字符");
         Validate.maxLength(major, 30, "专业长度不能超过 30 个字符");
@@ -203,7 +203,7 @@ public class AuthService {
         String oldPassword = request.getOldPassword() == null ? "" : request.getOldPassword();
         String newPassword = request.getNewPassword() == null ? "" : request.getNewPassword();
         Validate.notBlank(oldPassword, "请输入原密码");
-        Validate.isTrue(newPassword.length() >= 6 && newPassword.length() <= 20, "新密码长度需为 6-20 位");
+        Validate.password(newPassword, "新密码长度需为 6-20 位");
 
         User user = userMapper.selectById(current.getUserId());
         if (user == null) {

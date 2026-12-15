@@ -97,8 +97,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             throw new BusinessException("登录账号已存在");
         }
 
-        String rawPassword = Validate.trim(password).isEmpty() ? DEFAULT_PASSWORD : password;
-        Validate.isTrue(rawPassword.length() >= 6 && rawPassword.length() <= 20, "密码长度需为 6-20 位");
+        String rawPassword = password == null || password.isEmpty() ? DEFAULT_PASSWORD : password;
+        Validate.password(rawPassword, "密码长度需为 6-20 位");
 
         User entity = new User();
         entity.setUserNum(userNum);
@@ -160,8 +160,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (payload.getStatus() != null) {
             user.setStatus(payload.getStatus());
         }
-        if (password != null && !password.trim().isEmpty()) {
-            Validate.isTrue(password.length() >= 6 && password.length() <= 20, "密码长度需为 6-20 位");
+        if (password != null && !password.isEmpty()) {
+            Validate.password(password, "密码长度需为 6-20 位");
             user.setPassword(passwordEncoder.encode(password));
         }
         updateById(user);

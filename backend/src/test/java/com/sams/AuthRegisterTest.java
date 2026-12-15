@@ -20,6 +20,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -103,5 +104,42 @@ class AuthRegisterTest {
 
         verify(users).insert(any(User.class));
         verify(students, never()).insert(any(Student.class));
+    }
+
+    @Test
+    void allWhitespacePasswordCannotRegister() {
+        var request = request();
+        request.setPassword("      ");
+        request.setConfirmPassword("      ");
+
+        assertEquals("密码不能全为空白字符",
+                assertThrows(BusinessException.class, () -> service.register(request)).getMessage());
+        verify(users, never()).insert(any(User.class));
+        verify(students, never()).insert(any(Student.class));
+    }
+
+    @Test
+    void registrationKeepsPasswordSpaces() {
+        var request = request();
+        request.setPassword("  Pass123  ");
+        request.setConfirmPassword("  Pass123  ");
+
+        service.register(request);
+
+        var userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(users).insert(userCaptor.capture());
+        assertTrue(encoder.matches("  Pass123  ", userCaptor.getValue().getPassword()));
+        assertFalse(encoder.matches("Pass123", userCaptor.getValue().getPassword()));
+    }
+
+    @Test
+    void registrationKeepsSixToTwentyCharacterLimit() {
+        for (String password : new String[]{"12345", "x".repeat(21)}) {
+            var request = request();
+            request.setPassword(password);
+            request.setConfirmPassword(password);
+            assertEquals("密码长度需为 6-20 位",
+                    assertThrows(BusinessException.class, () -> service.register(request)).getMessage());
+        }
     }
 }

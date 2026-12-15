@@ -32,6 +32,11 @@ public final class Validate {
         }
     }
 
+    public static void password(String value, String lengthMessage) {
+        isTrue(value != null && value.length() >= 6 && value.length() <= 20, lengthMessage);
+        isTrue(!value.isBlank(), "密码不能全为空白字符");
+    }
+
     public static String trim(String value) {
         return value == null ? "" : value.trim();
     }
