@@ -20,3 +20,27 @@ Thumbs.db
 
 # Local media (not uploaded to GitHub)
 *.mp4
+
+# Local environment and database settings
+.env
+.env.*
+!.env.example
+!.env.sample
+application-local.*
+application-*.local.*
+database.local.*
+db.local.*
+
+# Temporary database backups
+*.sql.bak
+*.bak.sql
+*.backup.sql
+*.sql.gz
+*.sql.zip
+*.dump
+
+# Temporary test output
+*.tmp
+*.temp
+test-results/
+coverage/
