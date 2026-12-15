@@ -19,6 +19,9 @@
       <el-button @click="resetFilters">重置</el-button>
     </div>
 
+    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" style="margin-bottom: 16px" />
+    <div v-loading="loading">
+    <el-empty v-if="!loading && !error && hasLoaded && !data.summary.total" description="暂无统计数据" />
     <div class="stat-grid">
       <div class="stat-card">
         <div class="label">成绩记录数</div>
@@ -133,6 +136,7 @@
         </el-table-column>
       </el-table>
     </div>
+    </div>
   </div>
 </template>
 
@@ -150,9 +154,14 @@ const barRef = ref(null)
 const pieRef = ref(null)
 const classOptions = ref([])
 const courseOptions = ref([])
+const loading = ref(false)
+const error = ref('')
+const hasLoaded = ref(false)
 
 let barChart = null
 let pieChart = null
+let requestId = 0
+let disposed = false
 
 const filters = reactive({ className: '', courseName: '' })
 
@@ -169,10 +178,36 @@ function allPassed(row) {
 }
 
 async function load() {
-  const result = await getStatistics({ className: filters.className, courseName: filters.courseName })
-  Object.assign(data, result)
-  await nextTick()
-  renderCharts()
+  if (disposed) return
+  const currentId = ++requestId
+  const query = { className: filters.className, courseName: filters.courseName }
+  loading.value = true
+  error.value = ''
+  hasLoaded.value = false
+  clearResult()
+  barChart?.clear()
+  pieChart?.clear()
+  try {
+    const result = await getStatistics(query)
+    if (currentId !== requestId || disposed) return
+    Object.assign(data, result)
+    hasLoaded.value = true
+    await nextTick()
+    if (currentId !== requestId || disposed) return
+    renderCharts()
+  } catch {
+    if (currentId === requestId && !disposed) error.value = '统计查询失败，请重试'
+  } finally {
+    if (currentId === requestId && !disposed) loading.value = false
+  }
+}
+
+function clearResult() {
+  data.summary = { total: 0, avgScore: 0, maxScore: 0, minScore: 0, passRate: 0 }
+  data.distribution = []
+  data.courseStats = []
+  data.classStats = []
+  data.studentTotals = []
 }
 
 function resetFilters() {
@@ -182,6 +217,7 @@ function resetFilters() {
 }
 
 function renderCharts() {
+  if (disposed) return
   if (!barChart && barRef.value) {
     barChart = echarts.init(barRef.value)
   }
@@ -269,22 +305,28 @@ function handleResize() {
 }
 
 onMounted(async () => {
-  await load()
   window.addEventListener('resize', handleResize)
+  load()
   try {
     const [classes, courses] = await Promise.all([
       listClasses(),
       store.roleId === 1 ? listMyCourses() : listCourses()
     ])
-    classOptions.value = classes
-    courseOptions.value = courses
+    if (!disposed) {
+      classOptions.value = classes
+      courseOptions.value = courses
+    }
   } catch (e) {
-    classOptions.value = []
-    courseOptions.value = []
+    if (!disposed) {
+      classOptions.value = []
+      courseOptions.value = []
+    }
   }
 })
 
 onBeforeUnmount(() => {
+  disposed = true
+  requestId++
   window.removeEventListener('resize', handleResize)
   barChart && barChart.dispose()
   pieChart && pieChart.dispose()
