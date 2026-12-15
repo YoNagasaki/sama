@@ -46,12 +46,20 @@ SHOW TABLES;
 
 ### 2. 启动后端
 
-打开 [application.yml](backend/src/main/resources/application.yml)，将 `spring.datasource` 下的 `url`、`username` 和 `password` 改为本机数据库的连接信息。项目默认连接 `localhost:3306/sams`。
+`application.yml` 从环境变量读取数据库连接和 JWT 密钥。下面是 PowerShell 7 示例；按自己的数据库修改连接地址，不要把真实密码或密钥写入仓库：
 
-```bash
+```powershell
+$env:SAMS_DB_URL = 'jdbc:mysql://127.0.0.1:3306/sams?serverTimezone=Asia/Shanghai'
+$env:SAMS_DB_USERNAME = Read-Host '数据库用户名'
+$env:SAMS_DB_PASSWORD = Read-Host '数据库密码' -MaskInput
+$env:SAMS_JWT_SECRET = Read-Host 'JWT 密钥（至少 32 字节）' -MaskInput
 cd backend
 mvn spring-boot:run
 ```
+
+这些变量只对当前终端及其子进程生效。JWT 密钥应使用至少 32 字节的随机值；更换密钥后，旧令牌需要重新登录获取。
+
+旧版本曾提交固定配置值。若这些值用于实际环境，请更换数据库密码和 JWT 密钥；修改当前文件不会清除 Git 历史。
 
 保持后端终端运行，打开 Swagger UI 即可查看接口列表。
 
@@ -104,7 +112,7 @@ sams/
 
 ## 六、常见问题
 
-1. **后端启动时提示数据库连接失败怎么办？** 确认 MySQL 服务已启动，`sams` 数据库已初始化，并核对 `application.yml` 中的主机、端口、用户名和密码。数据库账号与系统演示账号不同。
+1. **后端连接数据库失败怎么办？** 检查运行后端的终端是否设置 `SAMS_DB_URL`、`SAMS_DB_USERNAME`、`SAMS_DB_PASSWORD`，并确认数据库服务和目标库可用。JWT 初始化失败时检查 `SAMS_JWT_SECRET` 是否至少 32 字节。
 2. **启动时提示端口被占用怎么办？** 在 `application.yml` 中修改后端的 `server.port`，或在 [vite.config.js](frontend/vite.config.js) 中修改前端的 `server.port`。如果修改了后端端口，还要同步修改前端 `/api` 代理的 `target`，然后重启服务。
 3. **页面可以打开，但接口请求失败怎么办？** 先确认能访问 Swagger UI，再检查前端 `/api` 代理是否指向正在运行的后端。若返回 `401`，请退出后重新登录。
 4. **Excel 导入提示某一行有误怎么办？** 根据提示检查该行的学号、姓名、班级和课程是否与当前名单一致。保留学号前导零，确保同一学生只填写一次，成绩列直接填写数字，不使用公式。
