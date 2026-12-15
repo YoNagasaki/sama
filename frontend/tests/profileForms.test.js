@@ -31,7 +31,7 @@ function page(roleId) {
     changePassword: async payload => calls.push(['password', payload])
   }
   vm.runInNewContext(`${script.replace(/^import .*$/gm, '')}\nglobalThis.page = {
-    baseForm, studentForm, teacherForm, pwdForm, baseRules, studentRules, teacherRules,
+    baseForm, studentForm, teacherForm, pwdForm, baseRules, studentRules, teacherRules, pwdRules, passwordHint,
     baseFormRef, studentFormRef, teacherFormRef, pwdFormRef,
     savingBase, savingStudent, savingTeacher, savingPwd,
     loadBase, loadRoleInfo, saveBase, saveStudent, saveTeacher, savePassword
@@ -42,7 +42,11 @@ function page(roleId) {
     ['studentFormRef', 'studentForm', 'studentRules'],
     ['teacherFormRef', 'teacherForm', 'teacherRules']
   ]) result[name].value = { validate: () => new Schema(result[rulesName]).validate(result[formName]) }
-  return { ...result, calls, store }
+  result.pwdFormRef.value = {
+    validate: () => new Schema(result.pwdRules).validate(result.pwdForm),
+    clearValidate() {}
+  }
+  return { ...result, calls, store, context }
 }
 
 async function accepts(rules, field, value) {
@@ -131,4 +135,71 @@ test('管理员基本资料提交前加锁，校验失败后可重试', async ()
   p.baseForm.userName = '可重试'
   await p.saveBase()
   assert.equal(p.calls.filter(call => call[0] === 'base').length, 2)
+})
+
+test('新密码实时显示强度，空值无提示，长度与纯空白有明确提示', () => {
+  const p = page(2)
+  const cases = [
+    ['', null], ['abc', '密码长度需为 6-20 位'], [' '.repeat(6), '密码不能全为空白字符'],
+    ['abcdef', '强度：弱'], ['abcdef12', '强度：中'], ['Abcdef1234!@', '强度：强'],
+    ['a'.repeat(21), '密码长度需为 6-20 位']
+  ]
+  for (const [password, expected] of cases) {
+    p.pwdForm.newPassword = password
+    assert.equal(p.passwordHint.value?.text ?? null, expected)
+  }
+  assert.match(source, /v-if="passwordHint"/)
+})
+
+test('密码校验拒绝空白和确认不一致，合法弱密码可提交且原样发送', async () => {
+  const p = page(2)
+  p.pwdForm.oldPassword = 'old123'
+  for (const password of [' ', ' '.repeat(6), 'abc', 'a'.repeat(21)]) {
+    p.pwdForm.newPassword = password
+    p.pwdForm.confirmPassword = password
+    await p.savePassword()
+  }
+  assert.equal(p.calls.some(call => call[0] === 'password'), false)
+  p.pwdForm.newPassword = 'abcdef'
+  p.pwdForm.confirmPassword = 'xxxxxx'
+  await p.savePassword()
+  assert.equal(p.calls.some(call => call[0] === 'password'), false)
+  p.pwdForm.confirmPassword = 'abcdef'
+  await p.savePassword()
+  assert.equal(p.calls.find(call => call[0] === 'password')?.[1].newPassword, 'abcdef')
+  assert.equal(p.pwdForm.newPassword, '')
+  assert.equal(p.passwordHint.value, null)
+
+  p.pwdForm.oldPassword = 'old123'
+  p.pwdForm.newPassword = ' Abc123! '
+  p.pwdForm.confirmPassword = ' Abc123! '
+  await p.savePassword()
+  assert.equal(p.calls.filter(call => call[0] === 'password')[1][1].newPassword, ' Abc123! ')
+})
+
+test('服务端拒绝相同密码后保留输入并允许重试，校验等待期间防重复提交', async () => {
+  const p = page(2)
+  p.pwdForm.oldPassword = 'same123'
+  p.pwdForm.newPassword = 'same123'
+  p.pwdForm.confirmPassword = 'same123'
+  p.context.changePassword = async payload => {
+    p.calls.push(['password', payload])
+    if (payload.oldPassword === payload.newPassword) throw new Error('新密码不能与原密码相同')
+  }
+  await p.savePassword()
+  assert.equal(p.pwdForm.newPassword, 'same123')
+  assert.equal(p.savingPwd.value, false)
+  let release
+  let validations = 0
+  p.pwdFormRef.value.validate = () => { validations++; return new Promise(resolve => { release = resolve }) }
+  p.pwdForm.newPassword = 'different123'
+  p.pwdForm.confirmPassword = 'different123'
+  const first = p.savePassword()
+  await p.savePassword()
+  assert.equal(validations, 1)
+  assert.equal(p.savingPwd.value, true)
+  release(); await first
+  assert.equal(p.calls.filter(call => call[0] === 'password').length, 2)
+  assert.equal(p.pwdForm.newPassword, '')
+  assert.equal(p.savingPwd.value, false)
 })

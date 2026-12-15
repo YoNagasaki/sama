@@ -130,6 +130,7 @@
             </el-form-item>
             <el-form-item label="新密码" prop="newPassword">
               <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="6-20 位新密码" />
+              <div v-if="passwordHint" class="password-hint" :class="passwordHint.type">{{ passwordHint.text }}</div>
             </el-form-item>
             <el-form-item label="确认密码" prop="confirmPassword">
               <el-input v-model="pwdForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" />
@@ -172,6 +173,17 @@ const baseForm = reactive({ userName: '', phone: '' })
 const studentForm = reactive({ stuSex: '男', stuAge: 20, stuClass: '', major: '', department: '' })
 const teacherForm = reactive({ teaSex: '男', teaAge: 30, teaCourse: '', major: '', department: '' })
 const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
+
+const passwordHint = computed(() => {
+  const password = pwdForm.newPassword
+  if (!password) return null
+  if (password.length < 6 || password.length > 20) return { type: 'invalid', text: '密码长度需为 6-20 位' }
+  if (!password.trim()) return { type: 'invalid', text: '密码不能全为空白字符' }
+  const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9\s]/].filter(rule => rule.test(password)).length
+  if (password.length >= 12 && kinds >= 3) return { type: 'strong', text: '强度：强' }
+  if (password.length >= 8 && kinds >= 2) return { type: 'medium', text: '强度：中' }
+  return { type: 'weak', text: '强度：弱' }
+})
 
 const roleTagType = computed(() => ({ 2: 'danger', 1: 'warning', 0: 'primary' }[store.roleId] || 'info'))
 
@@ -222,10 +234,12 @@ const validateConfirm = (rule, value, callback) => {
 
 const pwdRules = {
   oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
-  newPassword: [
-    { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 6, max: 20, message: '密码长度需为 6-20 位', trigger: 'blur' }
-  ],
+  newPassword: [{ validator: (_, value, done) => {
+    if (!value) done(new Error('请输入新密码'))
+    else if (value.length < 6 || value.length > 20) done(new Error('密码长度需为 6-20 位'))
+    else if (!value.trim()) done(new Error('密码不能全为空白字符'))
+    else done()
+  }, trigger: 'blur' }],
   confirmPassword: [
     { required: true, message: '请再次输入新密码', trigger: 'blur' },
     { validator: validateConfirm, trigger: 'blur' }
@@ -433,4 +447,10 @@ onMounted(async () => {
 .narrow-form {
   max-width: 560px;
 }
+
+.password-hint { font-size: 12px; line-height: 20px; }
+.password-hint.invalid { color: #dc2626; }
+.password-hint.weak { color: #d97706; }
+.password-hint.medium { color: #2563eb; }
+.password-hint.strong { color: #15803d; }
 </style>
