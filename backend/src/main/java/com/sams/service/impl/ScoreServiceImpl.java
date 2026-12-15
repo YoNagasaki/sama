@@ -193,7 +193,6 @@ public class ScoreServiceImpl extends ServiceImpl<ScoreMapper, Score> implements
             Student student = roster.get(num);
             Validate.notNull(student, "学生不在当前班级，请重新加载：" + num);
             BigDecimal grade = checkGrade(change.scoreGrade());
-            Validate.isTrue(grade.compareTo(change.scoreGrade()) == 0, "成绩最多保留两位小数");
             Score score = scores.get(num);
             BigDecimal original = change.originalGrade();
             boolean unchanged = score == null ? original == null
@@ -234,7 +233,8 @@ public class ScoreServiceImpl extends ServiceImpl<ScoreMapper, Score> implements
         Validate.notNull(grade, "请输入成绩");
         Validate.isTrue(grade.compareTo(BigDecimal.ZERO) >= 0 && grade.compareTo(new BigDecimal("100")) <= 0,
                 "成绩需在 0-100 之间");
-        return grade.setScale(2, RoundingMode.HALF_UP);
+        Validate.isTrue(grade.stripTrailingZeros().scale() <= 2, "成绩最多保留两位小数");
+        return grade.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     private void checkTeacherPermission(Course course) {
