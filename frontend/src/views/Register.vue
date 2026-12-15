@@ -9,7 +9,7 @@
         </div>
       </div>
 
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
+      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent @keyup.enter="submit">
         <div class="grid">
           <el-form-item label="学号" prop="stuNum">
             <el-input v-model="form.stuNum" placeholder="请输入学号" clearable />
@@ -96,17 +96,13 @@ const rules = {
 }
 
 async function submit() {
-  if (!formRef.value) return
-  try {
-    await formRef.value.validate()
-  } catch (e) {
-    return
-  }
+  if (!formRef.value || loading.value) return
   loading.value = true
   try {
+    await formRef.value.validate()
     await register({ ...form })
     ElMessage.success('注册成功，请使用学号登录')
-    router.replace({ path: '/login', query: { account: form.stuNum } })
+    await router.replace({ path: '/login', query: { account: form.stuNum } })
   } catch (e) {
     // 提示已由拦截器处理
   } finally {

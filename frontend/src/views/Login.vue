@@ -36,7 +36,7 @@
           <p>请使用学号、工号或管理员账号登录</p>
         </div>
 
-        <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @keyup.enter="submit">
+        <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent @keyup.enter="submit">
           <el-form-item label="登录账号" prop="username">
             <el-input v-model="form.username" size="large" placeholder="请输入账号" clearable>
               <template #prefix><el-icon><User /></el-icon></template>
@@ -109,14 +109,10 @@ function fill(username, password) {
 }
 
 async function submit() {
-  if (!formRef.value) return
-  try {
-    await formRef.value.validate()
-  } catch (e) {
-    return
-  }
+  if (!formRef.value || loading.value) return
   loading.value = true
   try {
+    await formRef.value.validate()
     const data = await store.login({ username: form.username.trim(), password: form.password })
     const target = route.query.redirect && String(route.query.redirect).startsWith('/')
       ? String(route.query.redirect)
