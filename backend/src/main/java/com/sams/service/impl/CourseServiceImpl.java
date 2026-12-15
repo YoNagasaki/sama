@@ -1,6 +1,7 @@
 package com.sams.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.sams.common.BusinessException;
@@ -12,6 +13,7 @@ import com.sams.mapper.CourseMapper;
 import com.sams.mapper.ScoreMapper;
 import com.sams.service.CourseService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -97,7 +99,17 @@ public class CourseServiceImpl extends ServiceImpl<CourseMapper, Course> impleme
             throw new BusinessException("课程名称已存在");
         }
         payload.setCourseName(name);
-        updateById(payload);
+        Validate.isTrue(updateById(payload), "课程修改失败，请重试");
+        if (!course.getCourseName().equals(name)) {
+            Score update = new Score();
+            update.setCourseName(name);
+            try {
+                scoreMapper.update(update, new LambdaUpdateWrapper<Score>()
+                        .eq(Score::getCourseName, course.getCourseName()));
+            } catch (DuplicateKeyException e) {
+                throw new BusinessException("课程改名会造成重复成绩，请先人工核对");
+            }
+        }
     }
 
     @Override
