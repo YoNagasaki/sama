@@ -44,8 +44,14 @@
       <div class="table-toolbar">
         <span class="chart-title">成绩单</span>
         <span class="tip">红色为不及格课程，绿色为优秀（≥90 分）</span>
+        <el-select v-model="sortMode" aria-label="成绩排序" style="width: 170px">
+          <el-option label="默认顺序" value="default" />
+          <el-option label="成绩从高到低" value="desc" />
+          <el-option label="成绩从低到高" value="asc" />
+          <el-option label="按课程名称" value="course" />
+        </el-select>
       </div>
-      <el-table v-loading="loading" :data="scores" stripe>
+      <el-table v-loading="loading" :data="sortedScores" stripe>
         <el-table-column prop="courseName" label="课程" min-width="200" />
         <el-table-column label="成绩" width="140">
           <template #default="{ row }">
@@ -69,7 +75,7 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import * as echarts from 'echarts'
 import { getMyScores } from '@/api/score'
 import { getMyStudent } from '@/api/student'
@@ -79,11 +85,31 @@ import { formatDateTime, scoreNumber, formatScore, scoreLevel, scoreTagType, fix
 const store = useUserStore()
 const loading = ref(false)
 const scores = ref([])
+const sortMode = ref('default')
 const student = ref({})
 const chartRef = ref(null)
 let chart = null
 
 const summary = reactive({ total: 0, avgScore: 0, maxScore: 0, minScore: 0, passRate: 0 })
+
+const sortedScores = computed(() => {
+  const list = [...scores.value]
+  if (sortMode.value === 'default') return list
+  const byCourse = (a, b) => String(a.courseName ?? '').localeCompare(String(b.courseName ?? ''), 'zh-CN')
+  if (sortMode.value === 'course') return list.sort(byCourse)
+  const direction = sortMode.value === 'desc' ? -1 : 1
+  return list.sort((a, b) => {
+    const left = scoreNumber(a.scoreGrade)
+    const right = scoreNumber(b.scoreGrade)
+    const leftValid = left !== null && !Number.isNaN(left)
+    const rightValid = right !== null && !Number.isNaN(right)
+    if (leftValid !== rightValid) return leftValid ? -1 : 1
+    if (!leftValid) return byCourse(a, b)
+    return direction * (left - right) || byCourse(a, b)
+  })
+})
+
+watch(sortMode, renderChart, { flush: 'post' })
 
 function scoreClass(score) {
   const value = scoreNumber(score)
@@ -96,7 +122,7 @@ function scoreClass(score) {
 function renderChart() {
   if (!chartRef.value) return
   if (!chart) chart = echarts.init(chartRef.value)
-  if (!scores.value.length) {
+  if (!sortedScores.value.length) {
     chart.clear()
     chart.setOption({
       title: {
@@ -108,12 +134,13 @@ function renderChart() {
     })
     return
   }
+  chart.clear()
   chart.setOption({
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     grid: { left: 44, right: 24, top: 30, bottom: 88 },
     xAxis: {
       type: 'category',
-      data: scores.value.map((item) => item.courseName),
+      data: sortedScores.value.map((item) => item.courseName),
       axisLabel: {
         interval: 0,
         rotate: 18,
@@ -132,7 +159,7 @@ function renderChart() {
       {
         type: 'bar',
         barMaxWidth: 42,
-        data: scores.value.map((item) => {
+        data: sortedScores.value.map((item) => {
           const value = scoreNumber(item.scoreGrade)
           return value === null || Number.isNaN(value) ? null : value
         }),

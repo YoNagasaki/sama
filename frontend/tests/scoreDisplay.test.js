@@ -89,6 +89,7 @@ test('个人成绩图表把未录入和异常值留空，真实零分仍绘制',
   const chart = { clear() {}, setOption: option => options.push(option), resize() {}, dispose() {} }
   const context = {
     ref: value => ({ value }), reactive: value => value,
+    computed: getter => ({ get value() { return getter() } }), watch() {},
     onMounted() {}, onBeforeUnmount() {}, nextTick: async () => {},
     useUserStore: () => ({ userName: '测试', userNum: '001' }),
     echarts: { init: () => chart },
