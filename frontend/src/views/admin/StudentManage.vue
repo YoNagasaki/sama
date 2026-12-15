@@ -118,6 +118,7 @@ const dialogVisible = ref(false)
 const editing = ref(false)
 const editingId = ref(null)
 const formRef = ref(null)
+let requestId = 0
 
 const query = reactive({ page: 1, size: 10, stuNum: '', name: '', className: '', major: '' })
 
@@ -142,13 +143,18 @@ const rules = {
 }
 
 async function load() {
+  const currentId = ++requestId
   loading.value = true
   try {
     const data = await pageStudents({ ...query })
-    rows.value = data.records
-    total.value = data.total
+    if (currentId === requestId) {
+      rows.value = data.records
+      total.value = data.total
+    }
+  } catch (e) {
+    // 错误提示已由请求拦截器处理，仍可继续查询
   } finally {
-    loading.value = false
+    if (currentId === requestId) loading.value = false
   }
 }
 
