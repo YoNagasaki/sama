@@ -29,7 +29,7 @@
         <el-table-column prop="stuNum" label="学号" min-width="120" />
         <el-table-column prop="stuName" label="姓名" min-width="100" />
         <el-table-column label="班级" min-width="110"><template #default>{{ className }}</template></el-table-column>
-        <el-table-column label="原成绩" width="90"><template #default="{ row }">{{ row.scoreGrade ?? '—' }}</template></el-table-column>
+        <el-table-column label="原成绩" width="90"><template #default="{ row }">{{ formatScore(row.scoreGrade) }}</template></el-table-column>
         <el-table-column label="新成绩" width="155">
           <template #default="{ row, $index }">
             <el-input :ref="el => inputs[$index] = el" v-model="row.draft" inputmode="decimal" placeholder="未录入"
@@ -63,6 +63,7 @@ import { useUserStore } from '@/stores/user'
 import { listCourses, listMyCourses } from '@/api/course'
 import { listClasses } from '@/api/student'
 import { getScoreRoster, saveBatchScores } from '@/api/score'
+import { scoreNumber, formatScore } from '@/utils/format'
 
 const route = useRoute()
 const isAdmin = useUserStore().roleId === 2
@@ -123,10 +124,12 @@ const labels = {
 }
 function status(row) {
   const text = row.draft.trim()
-  if (!text) return row.scoreGrade == null ? 'empty' : 'skip'
+  const original = scoreNumber(row.scoreGrade)
+  if (Number.isNaN(original)) return 'invalid'
+  if (!text) return original === null ? 'empty' : 'skip'
   if (!/^\d+(\.\d{1,2})?$/.test(text) || Number(text) > 100) return 'invalid'
-  if (row.scoreGrade == null) return 'add'
-  return Number(text) === row.scoreGrade ? 'same' : 'edit'
+  if (original === null) return 'add'
+  return Number(text) === original ? 'same' : 'edit'
 }
 const counts = computed(() => {
   const result = { add: 0, edit: 0, invalid: 0, empty: 0, same: 0, skip: 0 }

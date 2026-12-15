@@ -57,7 +57,7 @@
         <el-table-column prop="courseName" label="课程" min-width="170" />
         <el-table-column label="成绩" width="150">
           <template #default="{ row }">
-            <span class="score-value" :class="scoreClass(row.scoreGrade)">{{ fixed(row.scoreGrade, 2) }}</span>
+            <span class="score-value" :class="scoreClass(row.scoreGrade)">{{ formatScore(row.scoreGrade) }}</span>
             <el-tag size="small" effect="plain" :type="scoreTagType(row.scoreGrade)" class="level-tag">
               {{ scoreLevel(row.scoreGrade) }}
             </el-tag>
@@ -118,8 +118,8 @@
           </el-select>
         </el-form-item>
         <el-form-item label="成绩" prop="scoreGrade">
-          <el-input-number v-model="form.scoreGrade" :min="0" :max="100" :precision="1" :step="0.5" style="width: 100%" />
-          <div class="form-tip">成绩范围 0-100，支持一位小数，及格线 60 分</div>
+          <el-input v-model="form.scoreGrade" inputmode="decimal" placeholder="0-100，最多两位小数" />
+          <div class="form-tip">成绩范围 0-100，最多两位小数，及格线 60 分</div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -140,7 +140,7 @@ import { useUserStore } from '@/stores/user'
 import { pageScores, createScore, updateScore, deleteScore } from '@/api/score'
 import { listCourses, listMyCourses } from '@/api/course'
 import { listClasses, listStudents } from '@/api/student'
-import { formatDateTime, scoreLevel, scoreTagType, fixed } from '@/utils/format'
+import { formatDateTime, scoreNumber, formatScore, scoreLevel, scoreTagType } from '@/utils/format'
 
 const route = useRoute()
 const store = useUserStore()
@@ -174,14 +174,24 @@ const form = reactive({
   scoreGrade: null
 })
 
+function validateScore(rule, value, callback) {
+  const text = String(value ?? '').trim()
+  if (!text) return callback(new Error('请输入成绩'))
+  if (!/^\d+(\.\d{1,2})?$/.test(text) || Number(text) > 100) {
+    return callback(new Error('成绩需在 0-100 之间，最多两位小数'))
+  }
+  callback()
+}
+
 const rules = {
   stuNum: [{ required: true, message: '请选择学生', trigger: 'change' }],
   courseName: [{ required: true, message: '请选择课程', trigger: 'change' }],
-  scoreGrade: [{ required: true, message: '请输入成绩', trigger: 'change' }]
+  scoreGrade: [{ validator: validateScore, trigger: 'blur' }]
 }
 
 function scoreClass(score) {
-  const value = Number(score)
+  const value = scoreNumber(score)
+  if (value === null || Number.isNaN(value)) return ''
   if (value >= 90) return 'excellent'
   if (value < 60) return 'failed'
   return ''
@@ -279,7 +289,7 @@ function openCreate() {
 function openEdit(row) {
   editing.value = true
   editingId.value = row.scoreId
-  Object.assign(form, { stuNum: row.stuNum, courseName: row.courseName, scoreGrade: Number(row.scoreGrade) })
+  Object.assign(form, { stuNum: row.stuNum, courseName: row.courseName, scoreGrade: String(row.scoreGrade ?? '') })
   dialogVisible.value = true
 }
 
@@ -306,10 +316,10 @@ async function submit() {
   saving.value = true
   try {
     if (editing.value) {
-      await updateScore(editingId.value, { scoreGrade: form.scoreGrade })
+      await updateScore(editingId.value, { scoreGrade: String(form.scoreGrade).trim() })
       ElMessage.success('成绩已修改')
     } else {
-      await createScore({ ...form })
+      await createScore({ ...form, scoreGrade: String(form.scoreGrade).trim() })
       ElMessage.success('成绩录入成功')
     }
     dialogVisible.value = false
@@ -323,7 +333,7 @@ async function submit() {
 
 async function handleDelete(row) {
   try {
-    await ElMessageBox.confirm(`确定删除「${row.stuName} · ${row.courseName} · ${fixed(row.scoreGrade, 2)}」这条成绩吗？`, '删除成绩', {
+    await ElMessageBox.confirm(`确定删除「${row.stuName} · ${row.courseName} · ${formatScore(row.scoreGrade)}」这条成绩吗？`, '删除成绩', {
       type: 'warning',
       confirmButtonText: '删除',
       cancelButtonText: '取消'

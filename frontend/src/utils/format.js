@@ -15,9 +15,25 @@ export function localDate(date = new Date()) {
   return `${year}-${month}-${day}`
 }
 
+export function scoreNumber(score) {
+  if (score == null || (typeof score === 'string' && !score.trim())) return null
+  if (typeof score !== 'number' && typeof score !== 'string') return NaN
+  const text = String(score).trim()
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return NaN
+  const value = Number(text)
+  return Number.isFinite(value) && value <= 100 ? value : NaN
+}
+
+export function formatScore(score) {
+  const value = scoreNumber(score)
+  if (value === null) return '未录入'
+  return Number.isNaN(value) ? '异常数据' : value.toFixed(2)
+}
+
 export function scoreLevel(score) {
-  const value = Number(score)
-  if (Number.isNaN(value)) return '未录入'
+  const value = scoreNumber(score)
+  if (value === null) return '未录入'
+  if (Number.isNaN(value)) return '异常数据'
   if (value >= 90) return '优秀'
   if (value >= 80) return '良好'
   if (value >= 70) return '中等'
@@ -26,8 +42,8 @@ export function scoreLevel(score) {
 }
 
 export function scoreTagType(score) {
-  const value = Number(score)
-  if (Number.isNaN(value)) return 'info'
+  const value = scoreNumber(score)
+  if (value === null || Number.isNaN(value)) return 'info'
   if (value >= 90) return 'success'
   if (value >= 80) return 'primary'
   if (value >= 70) return 'warning'

@@ -49,7 +49,7 @@
         <el-table-column prop="courseName" label="课程" min-width="200" />
         <el-table-column label="成绩" width="140">
           <template #default="{ row }">
-            <span class="score" :class="scoreClass(row.scoreGrade)">{{ fixed(row.scoreGrade, 2) }}</span>
+            <span class="score" :class="scoreClass(row.scoreGrade)">{{ formatScore(row.scoreGrade) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="等级" width="120">
@@ -74,7 +74,7 @@ import * as echarts from 'echarts'
 import { getMyScores } from '@/api/score'
 import { getMyStudent } from '@/api/student'
 import { useUserStore } from '@/stores/user'
-import { formatDateTime, scoreLevel, scoreTagType, fixed } from '@/utils/format'
+import { formatDateTime, scoreNumber, formatScore, scoreLevel, scoreTagType, fixed } from '@/utils/format'
 
 const store = useUserStore()
 const loading = ref(false)
@@ -86,7 +86,8 @@ let chart = null
 const summary = reactive({ total: 0, avgScore: 0, maxScore: 0, minScore: 0, passRate: 0 })
 
 function scoreClass(score) {
-  const value = Number(score)
+  const value = scoreNumber(score)
+  if (value === null || Number.isNaN(value)) return ''
   if (value >= 90) return 'excellent'
   if (value < 60) return 'failed'
   return ''
@@ -131,11 +132,15 @@ function renderChart() {
       {
         type: 'bar',
         barMaxWidth: 42,
-        data: scores.value.map((item) => Number(item.scoreGrade)),
+        data: scores.value.map((item) => {
+          const value = scoreNumber(item.scoreGrade)
+          return value === null || Number.isNaN(value) ? null : value
+        }),
         itemStyle: {
           borderRadius: [8, 8, 0, 0],
           color: (params) => {
-            const value = Number(params.value)
+            const value = scoreNumber(params.value)
+            if (value === null || Number.isNaN(value)) return '#9ca3af'
             if (value >= 90) return '#34d399'
             if (value < 60) return '#f87171'
             return '#4f73ea'
