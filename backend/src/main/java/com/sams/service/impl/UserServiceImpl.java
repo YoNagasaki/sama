@@ -51,9 +51,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     private final PasswordEncoder passwordEncoder;
 
     @Override
-    public PageResult<User> pageUsers(long page, long size, String keyword, Integer roleId) {
+    public PageResult<User> pageUsers(long page, long size, String keyword, Integer roleId, Integer status) {
         long safePage = Math.max(page, 1);
         long safeSize = Math.min(Math.max(size, 1), 100);
+        Validate.isTrue(status == null || status == 0 || status == 1, "账号状态只能为 0 或 1");
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
         String kw = Validate.trim(keyword);
         if (!kw.isEmpty()) {
@@ -63,6 +64,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         }
         if (roleId != null) {
             wrapper.eq(User::getRoleId, roleId);
+        }
+        if (status != null) {
+            wrapper.eq(User::getStatus, status);
         }
         wrapper.orderByDesc(User::getUserId);
         Page<User> result = page(new Page<>(safePage, safeSize), wrapper);

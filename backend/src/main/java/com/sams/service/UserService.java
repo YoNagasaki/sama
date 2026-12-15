@@ -9,7 +9,7 @@ import java.util.List;
 
 public interface UserService extends IService<User> {
 
-    PageResult<User> pageUsers(long page, long size, String keyword, Integer roleId);
+    PageResult<User> pageUsers(long page, long size, String keyword, Integer roleId, Integer status);
 
     void createUser(User user, String password);
 

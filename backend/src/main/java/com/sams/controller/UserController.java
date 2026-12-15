@@ -34,8 +34,9 @@ public class UserController {
     public Result<PageResult<User>> page(@RequestParam(defaultValue = "1") long page,
                                          @RequestParam(defaultValue = "10") long size,
                                          @RequestParam(required = false) String keyword,
-                                         @RequestParam(required = false) Integer roleId) {
-        return Result.ok(userService.pageUsers(page, size, keyword, roleId));
+                                         @RequestParam(required = false) Integer roleId,
+                                         @RequestParam(required = false) Integer status) {
+        return Result.ok(userService.pageUsers(page, size, keyword, roleId, status));
     }
 
     @PostMapping

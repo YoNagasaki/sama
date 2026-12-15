@@ -18,8 +18,12 @@
         style="width: 240px"
         @keyup.enter="search"
       />
-      <el-select v-model="query.roleId" placeholder="全部角色" clearable style="width: 150px">
+      <el-select v-model="query.roleId" placeholder="全部角色" clearable style="width: 150px" @change="search">
         <el-option v-for="role in roles" :key="role.roleId" :label="role.roleName" :value="role.roleId" />
+      </el-select>
+      <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 150px" @change="search">
+        <el-option label="正常启用" :value="1" />
+        <el-option label="已禁用" :value="0" />
       </el-select>
       <el-button type="primary" @click="search"><el-icon><Search /></el-icon>查询</el-button>
       <el-button @click="resetQuery">重置</el-button>
@@ -123,7 +127,7 @@ const editing = ref(false)
 const editingId = ref(null)
 const formRef = ref(null)
 
-const query = reactive({ page: 1, size: 10, keyword: '', roleId: null })
+const query = reactive({ page: 1, size: 10, keyword: '', roleId: null, status: null })
 
 const form = reactive({
   userNum: '',
@@ -166,6 +170,7 @@ function search() {
 function resetQuery() {
   query.keyword = ''
   query.roleId = null
+  query.status = null
   query.page = 1
   load()
 }
