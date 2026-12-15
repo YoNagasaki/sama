@@ -84,9 +84,9 @@ public class StudentServiceImpl extends ServiceImpl<StudentMapper, Student> impl
     @Transactional
     public void createStudent(Student student) {
         validate(student, true);
+        User account = studentAccount(student.getStuNum());
         save(student);
-        Long exists = userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getUserNum, student.getStuNum()));
-        if (exists == null || exists == 0) {
+        if (account == null) {
             User user = new User();
             user.setUserNum(student.getStuNum());
             user.setUserName(student.getStuName());
@@ -127,19 +127,30 @@ public class StudentServiceImpl extends ServiceImpl<StudentMapper, Student> impl
         if (student == null) {
             throw new BusinessException("学生不存在");
         }
+        User account = studentAccount(student.getStuNum());
         payload.setStuId(student.getStuId());
         payload.setStuNum(student.getStuNum());
         validate(payload, false);
         updateById(payload);
-        syncStudent(payload);
+        syncStudent(payload, account);
     }
 
-    private void syncStudent(Student student) {
-        User user = userMapper.selectOne(new LambdaQueryWrapper<User>()
-                .eq(User::getUserNum, student.getStuNum()).last("limit 1"));
-        if (user != null && !student.getStuName().equals(user.getUserName())) {
-            user.setUserName(student.getStuName());
-            userMapper.updateById(user);
+    private User studentAccount(String stuNum) {
+        User account = userMapper.selectOne(new LambdaQueryWrapper<User>()
+                .eq(User::getUserNum, stuNum).last("limit 1"));
+        if (account != null && !Objects.equals(account.getRoleId(), 0)) {
+            throw new BusinessException("学号关联了非学生账号，请联系管理员核对");
+        }
+        return account;
+    }
+
+    private void syncStudent(Student student, User account) {
+        if (account != null && !student.getStuName().equals(account.getUserName())) {
+            User update = new User();
+            update.setUserName(student.getStuName());
+            int changed = userMapper.update(update, new LambdaUpdateWrapper<User>()
+                    .eq(User::getUserId, account.getUserId()).eq(User::getRoleId, 0));
+            Validate.isTrue(changed == 1, "学生账号关联已变化，请联系管理员核对");
         }
         Score update = new Score();
         update.setStuName(student.getStuName());
@@ -160,7 +171,12 @@ public class StudentServiceImpl extends ServiceImpl<StudentMapper, Student> impl
         if (scoreCount > 0) {
             throw new BusinessException("该学生存在 " + scoreCount + " 条成绩记录，请先删除相关成绩");
         }
-        userMapper.delete(new LambdaQueryWrapper<User>().eq(User::getUserNum, student.getStuNum()));
+        User account = studentAccount(student.getStuNum());
+        if (account != null) {
+            int deleted = userMapper.delete(new LambdaQueryWrapper<User>()
+                    .eq(User::getUserId, account.getUserId()).eq(User::getRoleId, 0));
+            Validate.isTrue(deleted == 1, "学生账号关联已变化，请联系管理员核对");
+        }
         removeById(id);
     }
 
