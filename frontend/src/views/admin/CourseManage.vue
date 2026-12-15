@@ -104,7 +104,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { pageCourses, createCourse, updateCourse, deleteCourse } from '@/api/course'
 import { listTeachers } from '@/api/teacher'
-import { formatDate } from '@/utils/format'
+import { formatDate, localDate } from '@/utils/format'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -126,12 +126,34 @@ const form = reactive({
   courseDate: ''
 })
 
+function validateCourseDate(rule, value, callback) {
+  if (!value) return callback(new Error('请选择开课时间'))
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return callback(new Error('开课日期格式不正确'))
+  const date = new Date(`${value}T00:00:00`)
+  if (Number.isNaN(date.getTime()) || localDate(date) !== value) {
+    return callback(new Error('开课日期不正确'))
+  }
+  callback()
+}
+
 const rules = {
-  courseName: [{ required: true, message: '请输入课程名称', trigger: 'blur' }],
-  courseCredit: [{ required: true, message: '请输入学分', trigger: 'change' }],
-  courseHours: [{ required: true, message: '请输入学时', trigger: 'change' }],
-  courseTeacher: [{ required: true, message: '请输入任课教师', trigger: 'change' }],
-  courseDate: [{ required: true, message: '请选择开课时间', trigger: 'change' }]
+  courseName: [
+    { required: true, whitespace: true, message: '请输入课程名称', trigger: 'blur' },
+    { max: 50, message: '课程名称不能超过 50 个字符', trigger: 'blur' }
+  ],
+  courseCredit: [
+    { required: true, type: 'number', message: '请输入学分', trigger: 'change' },
+    { type: 'integer', min: 1, max: 20, message: '学分需在 1-20 之间', trigger: 'change' }
+  ],
+  courseHours: [
+    { required: true, type: 'number', message: '请输入学时', trigger: 'change' },
+    { type: 'integer', min: 1, max: 500, message: '学时需在 1-500 之间', trigger: 'change' }
+  ],
+  courseTeacher: [
+    { required: true, whitespace: true, message: '请输入任课教师', trigger: 'change' },
+    { max: 30, message: '任课教师不能超过 30 个字符', trigger: 'change' }
+  ],
+  courseDate: [{ validator: validateCourseDate, trigger: 'change' }]
 }
 
 async function load() {
@@ -163,7 +185,7 @@ function handleSizeChange() {
 function openCreate() {
   editing.value = false
   editingId.value = null
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDate()
   Object.assign(form, { courseName: '', courseCredit: 3, courseHours: 60, courseTeacher: '', courseDate: today })
   dialogVisible.value = true
 }
