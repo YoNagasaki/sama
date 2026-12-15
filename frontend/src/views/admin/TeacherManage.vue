@@ -134,9 +134,18 @@ const rules = {
     { required: true, message: '请输入工号', trigger: 'blur' },
     { pattern: /^[A-Za-z0-9]{4,20}$/, message: '工号需为 4-20 位字母或数字', trigger: 'blur' }
   ],
-  teaName: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
-  teaSex: [{ required: true, message: '请选择性别', trigger: 'change' }],
-  teaAge: [{ required: true, message: '请输入年龄', trigger: 'change' }]
+  teaName: [
+    { required: true, whitespace: true, message: '请输入教师姓名', trigger: 'blur' },
+    { max: 30, message: '姓名长度不能超过 30 个字符', trigger: 'blur' }
+  ],
+  teaSex: [{ required: true, type: 'enum', enum: ['男', '女'], message: '请选择性别', trigger: 'change' }],
+  teaAge: [
+    { required: true, type: 'number', message: '请输入年龄', trigger: 'change' },
+    { type: 'integer', min: 1, max: 119, message: '年龄需在 1-119 之间', trigger: 'change' }
+  ],
+  teaCourse: [{ max: 50, message: '所任课程长度不能超过 50 个字符', trigger: 'blur' }],
+  major: [{ max: 30, message: '专业长度不能超过 30 个字符', trigger: 'blur' }],
+  department: [{ max: 30, message: '院系长度不能超过 30 个字符', trigger: 'blur' }]
 }
 
 async function load() {
