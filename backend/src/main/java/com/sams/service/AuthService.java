@@ -162,6 +162,12 @@ public class AuthService {
             throw new BusinessException("该学号已注册，请直接登录");
         }
 
+        Long teacherExists = teacherMapper.selectCount(new LambdaQueryWrapper<Teacher>()
+                .eq(Teacher::getTeaNum, stuNum));
+        if (teacherExists != null && teacherExists > 0) {
+            throw new BusinessException("该编号已被教师档案占用，不能注册学生账号");
+        }
+
         Student student = studentMapper.selectOne(new LambdaQueryWrapper<Student>()
                 .eq(Student::getStuNum, stuNum)
                 .last("limit 1"));
