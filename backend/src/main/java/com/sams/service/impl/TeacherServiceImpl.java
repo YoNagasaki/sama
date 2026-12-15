@@ -124,6 +124,15 @@ public class TeacherServiceImpl extends ServiceImpl<TeacherMapper, Teacher> impl
         payload.setTeaNum(teacher.getTeaNum());
         validate(payload, false);
         User account = teacherAccount(payload.getTeaNum());
+        if (!oldName.equals(payload.getTeaName())) {
+            Long oldMatches = baseMapper.selectCount(new LambdaQueryWrapper<Teacher>()
+                    .eq(Teacher::getTeaName, oldName));
+            Long newMatches = baseMapper.selectCount(new LambdaQueryWrapper<Teacher>()
+                    .eq(Teacher::getTeaName, payload.getTeaName()));
+            if (oldMatches == null || oldMatches != 1 || (newMatches != null && newMatches > 0)) {
+                throw new BusinessException("教师姓名存在重名，无法安全同步课程，请联系管理员核对");
+            }
+        }
         updateById(payload);
 
         if (account != null && !payload.getTeaName().equals(account.getUserName())) {

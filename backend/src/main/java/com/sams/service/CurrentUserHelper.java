@@ -34,6 +34,18 @@ public class CurrentUserHelper {
         Teacher teacher = teacherMapper.selectOne(new LambdaQueryWrapper<Teacher>()
                 .eq(Teacher::getTeaNum, current.getUserNum())
                 .last("limit 1"));
-        return teacher == null ? null : teacher.getTeaName();
+        if (teacher == null) {
+            return null;
+        }
+        String name = teacher.getTeaName();
+        if (name == null || name.isBlank()) {
+            throw new BusinessException("教师档案缺少姓名，请联系管理员维护教师信息");
+        }
+        Long matches = teacherMapper.selectCount(new LambdaQueryWrapper<Teacher>()
+                .eq(Teacher::getTeaName, name));
+        if (matches == null || matches != 1) {
+            throw new BusinessException("教师姓名重复或档案已变化，请联系管理员核对教师与课程信息");
+        }
+        return name;
     }
 }

@@ -88,6 +88,7 @@ class TeacherValidationTest {
         when(teachers.selectById(1)).thenReturn(teacher());
         when(users.selectOne(any())).thenReturn(account(1));
         when(users.update(any(), any())).thenReturn(1);
+        when(teachers.selectCount(any())).thenReturn(1L, 0L);
         Teacher updated = teacher();
         updated.setTeaNum("OtherNumber");
         updated.setTeaName("新老师");
@@ -95,7 +96,6 @@ class TeacherValidationTest {
         service.updateTeacher(updated);
 
         assertEquals("T100", updated.getTeaNum());
-        verify(teachers, never()).selectCount(any());
         verify(teachers).updateById(any(Teacher.class));
         verify(users).update(any(), any());
         verify(courses).update(any(), any());
