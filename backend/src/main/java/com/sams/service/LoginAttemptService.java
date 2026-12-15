@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
 
 /**
  * 登录失败次数与账号锁定控制：连续失败 5 次锁定 10 分钟。
@@ -16,6 +17,15 @@ public class LoginAttemptService {
     private static final long LOCK_MILLIS = 10 * 60 * 1000L;
 
     private final Map<String, Attempt> attempts = new ConcurrentHashMap<>();
+    private final LongSupplier nowMillis;
+
+    public LoginAttemptService() {
+        this(System::currentTimeMillis);
+    }
+
+    LoginAttemptService(LongSupplier nowMillis) {
+        this.nowMillis = nowMillis;
+    }
 
     /**
      * 记录一次登录失败，返回剩余可尝试次数；返回 0 表示已触发锁定。
@@ -23,7 +33,7 @@ public class LoginAttemptService {
     public int fail(String username) {
         Attempt attempt = attempts.computeIfAbsent(username, key -> new Attempt());
         synchronized (attempt) {
-            long now = System.currentTimeMillis();
+            long now = nowMillis.getAsLong();
             if (attempt.lockUntil > now) {
                 return 0;
             }
@@ -46,7 +56,7 @@ public class LoginAttemptService {
             return 0L;
         }
         synchronized (attempt) {
-            long remaining = attempt.lockUntil - System.currentTimeMillis();
+            long remaining = attempt.lockUntil - nowMillis.getAsLong();
             return Math.max(remaining, 0L);
         }
     }
