@@ -18,5 +18,6 @@ public class StudentTotalStat {
 
     private double avgScore;
 
+    private double minScore;
     private long courseCount;
 }

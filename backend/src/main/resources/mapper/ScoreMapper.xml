@@ -71,11 +71,12 @@
                MAX(stu_class) AS stuClass,
                IFNULL(SUM(score_grade), 0) AS totalScore,
                IFNULL(AVG(score_grade), 0) AS avgScore,
+               IFNULL(MIN(score_grade), 0) AS minScore,
                COUNT(*) AS courseCount
         FROM score
         <include refid="filters"/>
         GROUP BY stu_num
-        ORDER BY totalScore DESC
+        ORDER BY totalScore DESC, stu_num ASC
         LIMIT 100
     </select>
 </mapper>

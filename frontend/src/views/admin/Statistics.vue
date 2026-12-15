@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <div class="page-title">成绩统计</div>
-        <div class="page-subtitle">按班级与课程维度统计平均分、及格率、最高最低分及成绩分布</div>
+        <div class="page-subtitle">按班级与课程维度统计已录入成绩；成绩记录数不等于学生人数</div>
       </div>
       <el-tag v-if="store.roleId === 1" type="warning" effect="plain" round>教师视角 · 仅统计本人所授课程</el-tag>
     </div>
@@ -29,13 +29,13 @@
       <div class="stat-card">
         <div class="label">平均分</div>
         <div class="value">{{ fixed(data.summary.avgScore) }}</div>
-        <div class="hint">全体学生成绩均值</div>
+        <div class="hint">当前匹配成绩记录的平均值</div>
         <div class="icon" style="background: #ecfdf5; color: #10b981"><el-icon><TrendCharts /></el-icon></div>
       </div>
       <div class="stat-card">
         <div class="label">及格率</div>
         <div class="value">{{ fixed(data.summary.passRate, 1) }}%</div>
-        <div class="hint">成绩 ≥ 60 分占比</div>
+        <div class="hint">60 分及以上成绩记录占比</div>
         <div class="icon" style="background: #fff7ed; color: #f59e0b"><el-icon><CircleCheck /></el-icon></div>
       </div>
       <div class="stat-card">
@@ -73,7 +73,7 @@
           <div class="chart-title" style="margin-bottom: 12px">课程统计</div>
           <el-table :data="data.courseStats" size="small" max-height="320">
             <el-table-column prop="courseName" label="课程" min-width="150" show-overflow-tooltip />
-            <el-table-column prop="count" label="人数" width="70" align="center" />
+            <el-table-column prop="count" label="成绩条数" width="90" align="center" />
             <el-table-column label="平均分" width="90" align="center">
               <template #default="{ row }">{{ fixed(row.avgScore) }}</template>
             </el-table-column>
@@ -106,7 +106,7 @@
     <div class="card table-card">
       <div class="table-toolbar">
         <span class="chart-title">学生总成绩排行</span>
-        <span class="tip">按总分降序展示前 100 名学生</span>
+        <span class="tip">当前范围内已录入成绩：总分降序、同分按学号升序，展示前 100 名</span>
       </div>
       <el-table :data="data.studentTotals" size="small" max-height="360">
         <el-table-column label="排名" width="70" align="center">
@@ -124,10 +124,10 @@
         <el-table-column label="平均分" width="110" align="center">
           <template #default="{ row }">{{ fixed(row.avgScore, 2) }}</template>
         </el-table-column>
-        <el-table-column label="是否全部及格" min-width="120">
+        <el-table-column label="当前范围已录入成绩全部及格" min-width="200">
           <template #default="{ row }">
-            <el-tag :type="row.avgScore >= 60 ? 'success' : 'danger'" effect="plain" size="small">
-              {{ row.avgScore >= 60 ? '达标' : '需关注' }}
+            <el-tag :type="allPassed(row) ? 'success' : 'danger'" effect="plain" size="small">
+              {{ allPassed(row) ? '全部及格' : '有不及格' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -163,6 +163,10 @@ const data = reactive({
   classStats: [],
   studentTotals: []
 })
+
+function allPassed(row) {
+  return row.courseCount > 0 && row.minScore >= 60
+}
 
 async function load() {
   const result = await getStatistics({ className: filters.className, courseName: filters.courseName })
