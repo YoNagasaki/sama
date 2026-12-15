@@ -66,10 +66,10 @@ public class TeacherServiceImpl extends ServiceImpl<TeacherMapper, Teacher> impl
     @Override
     @Transactional
     public void createTeacher(Teacher teacher) {
-        validate(teacher);
+        validate(teacher, true);
+        User account = teacherAccount(teacher.getTeaNum());
         save(teacher);
-        Long exists = userMapper.selectCount(new LambdaQueryWrapper<User>().eq(User::getUserNum, teacher.getTeaNum()));
-        if (exists == null || exists == 0) {
+        if (account == null) {
             User user = new User();
             user.setUserNum(teacher.getTeaNum());
             user.setUserName(teacher.getTeaName());
@@ -81,23 +81,35 @@ public class TeacherServiceImpl extends ServiceImpl<TeacherMapper, Teacher> impl
         }
     }
 
-    private void validate(Teacher teacher) {
+    private void validate(Teacher teacher, boolean checkNum) {
         String num = Validate.trim(teacher.getTeaNum());
         Validate.notBlank(num, "请输入工号");
         Validate.isTrue(num.matches("^[A-Za-z0-9]{4,20}$"), "工号格式不正确（4-20 位字母或数字）");
         Validate.notBlank(Validate.trim(teacher.getTeaName()), "请输入教师姓名");
         Validate.maxLength(teacher.getTeaName(), 30, "姓名长度不能超过 30 个字符");
         Validate.notBlank(Validate.trim(teacher.getTeaSex()), "请选择性别");
+        Validate.maxLength(teacher.getTeaSex(), 10, "性别长度不能超过 10 个字符");
         Validate.notNull(teacher.getTeaAge(), "请输入年龄");
         Validate.isTrue(teacher.getTeaAge() > 0 && teacher.getTeaAge() < 120, "年龄需在 1-119 之间");
         Validate.maxLength(teacher.getTeaCourse(), 50, "所任课程长度不能超过 50 个字符");
         Validate.maxLength(teacher.getMajor(), 30, "专业长度不能超过 30 个字符");
         Validate.maxLength(teacher.getDepartment(), 30, "院系长度不能超过 30 个字符");
         teacher.setTeaNum(num);
-        Long exists = baseMapper.selectCount(new LambdaQueryWrapper<Teacher>().eq(Teacher::getTeaNum, num));
-        if (exists != null && exists > 0) {
-            throw new BusinessException("工号已存在，请勿重复添加");
+        if (checkNum) {
+            Long exists = baseMapper.selectCount(new LambdaQueryWrapper<Teacher>().eq(Teacher::getTeaNum, num));
+            if (exists != null && exists > 0) {
+                throw new BusinessException("工号已存在，请勿重复添加");
+            }
         }
+    }
+
+    private User teacherAccount(String teaNum) {
+        User account = userMapper.selectOne(new LambdaQueryWrapper<User>()
+                .eq(User::getUserNum, teaNum).last("limit 1"));
+        if (account != null && !Integer.valueOf(1).equals(account.getRoleId())) {
+            throw new BusinessException("工号关联了非教师账号，请联系管理员核对");
+        }
+        return account;
     }
 
     @Override
@@ -110,17 +122,18 @@ public class TeacherServiceImpl extends ServiceImpl<TeacherMapper, Teacher> impl
         String oldName = teacher.getTeaName();
         payload.setTeaId(teacher.getTeaId());
         payload.setTeaNum(teacher.getTeaNum());
-        Validate.notBlank(Validate.trim(payload.getTeaName()), "请输入教师姓名");
-        Validate.maxLength(payload.getTeaName(), 30, "姓名长度不能超过 30 个字符");
-        Validate.notNull(payload.getTeaAge(), "请输入年龄");
-        Validate.isTrue(payload.getTeaAge() > 0 && payload.getTeaAge() < 120, "年龄需在 1-119 之间");
+        validate(payload, false);
+        User account = teacherAccount(payload.getTeaNum());
         updateById(payload);
 
-        User user = userMapper.selectOne(new LambdaQueryWrapper<User>()
-                .eq(User::getUserNum, payload.getTeaNum()).last("limit 1"));
-        if (user != null && !payload.getTeaName().equals(user.getUserName())) {
-            user.setUserName(payload.getTeaName());
-            userMapper.updateById(user);
+        if (account != null && !payload.getTeaName().equals(account.getUserName())) {
+            User update = new User();
+            update.setUserName(payload.getTeaName());
+            int changed = userMapper.update(update, new LambdaUpdateWrapper<User>()
+                    .eq(User::getUserId, account.getUserId()).eq(User::getRoleId, 1));
+            if (changed != 1) {
+                throw new BusinessException("教师账号关联已变化，请重试或联系管理员");
+            }
         }
         if (!oldName.equals(payload.getTeaName())) {
             Course update = new Course();
@@ -141,7 +154,14 @@ public class TeacherServiceImpl extends ServiceImpl<TeacherMapper, Teacher> impl
         if (courseCount > 0) {
             throw new BusinessException("该教师负责 " + courseCount + " 门课程，请先调整课程任课教师");
         }
-        userMapper.delete(new LambdaQueryWrapper<User>().eq(User::getUserNum, teacher.getTeaNum()));
+        User account = teacherAccount(teacher.getTeaNum());
+        if (account != null) {
+            int deleted = userMapper.delete(new LambdaQueryWrapper<User>()
+                    .eq(User::getUserId, account.getUserId()).eq(User::getRoleId, 1));
+            if (deleted != 1) {
+                throw new BusinessException("教师账号关联已变化，请重试或联系管理员");
+            }
+        }
         removeById(id);
     }
 
