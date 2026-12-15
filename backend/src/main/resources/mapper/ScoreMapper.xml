@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sams.mapper.ScoreMapper">
+
+    <sql id="filters">
+        <where>
+            <if test="className != null and className != ''">
+                AND stu_class = #{className}
+            </if>
+            <if test="courseName != null and courseName != ''">
+                AND course_name = #{courseName}
+            </if>
+            <if test="teacherName != null and teacherName != ''">
+                AND course_name IN (SELECT course_name FROM course WHERE course_teacher = #{teacherName})
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectSummary" resultType="com.sams.dto.ScoreSummary">
+        SELECT COUNT(*) AS total,
+               IFNULL(AVG(score_grade), 0) AS avgScore,
+               IFNULL(MAX(score_grade), 0) AS maxScore,
+               IFNULL(MIN(score_grade), 0) AS minScore,
+               IFNULL(SUM(CASE WHEN score_grade &gt;= 60 THEN 1 ELSE 0 END) / COUNT(*) * 100, 0) AS passRate
+        FROM score
+        <include refid="filters"/>
+    </select>
+
+    <select id="selectDistribution" resultType="com.sams.dto.DistributionItem">
+        SELECT CASE
+                   WHEN score_grade &lt; 60 THEN '不及格(0-59)'
+                   WHEN score_grade &lt; 70 THEN '及格(60-69)'
+                   WHEN score_grade &lt; 80 THEN '中等(70-79)'
+                   WHEN score_grade &lt; 90 THEN '良好(80-89)'
+                   ELSE '优秀(90-100)'
+               END AS name,
+               COUNT(*) AS `count`
+        FROM score
+        <include refid="filters"/>
+        GROUP BY name
+        ORDER BY MIN(score_grade)
+    </select>
+
+    <select id="selectCourseStats" resultType="com.sams.dto.CourseStat">
+        SELECT course_name AS courseName,
+               COUNT(*) AS `count`,
+               IFNULL(AVG(score_grade), 0) AS avgScore,
+               IFNULL(MAX(score_grade), 0) AS maxScore,
+               IFNULL(MIN(score_grade), 0) AS minScore,
+               IFNULL(SUM(CASE WHEN score_grade &gt;= 60 THEN 1 ELSE 0 END) / COUNT(*) * 100, 0) AS passRate
+        FROM score
+        <include refid="filters"/>
+        GROUP BY course_name
+        ORDER BY avgScore DESC
+    </select>
+
+    <select id="selectClassStats" resultType="com.sams.dto.ClassStat">
+        SELECT stu_class AS className,
+               COUNT(*) AS `count`,
+               IFNULL(AVG(score_grade), 0) AS avgScore,
+               IFNULL(SUM(CASE WHEN score_grade &gt;= 60 THEN 1 ELSE 0 END) / COUNT(*) * 100, 0) AS passRate
+        FROM score
+        <include refid="filters"/>
+        GROUP BY stu_class
+        ORDER BY avgScore DESC
+    </select>
+
+    <select id="selectStudentTotals" resultType="com.sams.dto.StudentTotalStat">
+        SELECT stu_num AS stuNum,
+               MAX(stu_name) AS stuName,
+               MAX(stu_class) AS stuClass,
+               IFNULL(SUM(score_grade), 0) AS totalScore,
+               IFNULL(AVG(score_grade), 0) AS avgScore,
+               COUNT(*) AS courseCount
+        FROM score
+        <include refid="filters"/>
+        GROUP BY stu_num
+        ORDER BY totalScore DESC
+        LIMIT 100
+    </select>
+</mapper>
