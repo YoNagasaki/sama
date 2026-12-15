@@ -22,7 +22,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DuplicateKeyException.class)
     public Result<Void> handleDuplicate(DuplicateKeyException e) {
-        log.warn("唯一约束冲突: {}", e.getMessage());
+        String causeMessage = e.getMostSpecificCause().getMessage();
+        if (causeMessage != null && causeMessage.contains("uk_score_stu_course")) {
+            log.warn("重复成绩录入被拒绝");
+            return Result.error(400, "该学生的这门课程已有成绩，请勿重复录入");
+        }
+        log.warn("唯一约束冲突");
         return Result.error(400, "数据已存在，请勿重复提交");
     }
 
