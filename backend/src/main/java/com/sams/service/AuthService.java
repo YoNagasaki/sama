@@ -72,7 +72,7 @@ public class AuthService {
                 .eq(User::getUserNum, username)
                 .last("limit 1"));
         if (user == null) {
-            throw new BusinessException("用户不存在，请检查账号");
+            throw new BusinessException("账号或密码错误");
         }
         if (user.getStatus() != null && user.getStatus() == 0) {
             throw new BusinessException(403, "该账号已被禁用，请联系管理员");
@@ -83,7 +83,7 @@ public class AuthService {
             if (left <= 0) {
                 throw new BusinessException(423, "密码错误次数过多，账号已锁定 10 分钟");
             }
-            throw new BusinessException("密码错误，还可尝试 " + left + " 次");
+            throw new BusinessException("账号或密码错误");
         }
 
         loginAttemptService.success(username);
