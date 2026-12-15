@@ -206,6 +206,7 @@ CREATE TABLE `score` (
   `major` varchar(30) NOT NULL COMMENT '专业',
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后修改时间',
   PRIMARY KEY (`score_id`),
+  UNIQUE KEY `uk_score_stu_course` (`stu_num`, `course_name`),
   KEY `idx_score_stu_num` (`stu_num`),
   KEY `idx_score_course` (`course_name`),
   KEY `idx_score_class` (`stu_class`),
@@ -214,8 +215,6 @@ CREATE TABLE `score` (
 
 INSERT INTO `score` (`score_id`, `stu_num`, `stu_name`, `stu_class`, `course_name`, `score_grade`, `major`) VALUES ('1', '170340', '张三', '计科1701', 'java入门基础', '96.50', '计算机');
 INSERT INTO `score` (`score_id`, `stu_num`, `stu_name`, `stu_class`, `course_name`, `score_grade`, `major`) VALUES ('2', '170340', '张三', '计科1701', 'C++程序设计教程', '85.00', '计算机');
-INSERT INTO `score` (`score_id`, `stu_num`, `stu_name`, `stu_class`, `course_name`, `score_grade`, `major`) VALUES ('3', '160341', '王五', '信管1601', 'java入门基础', '62.60', '信息管理与信息系统');
-INSERT INTO `score` (`score_id`, `stu_num`, `stu_name`, `stu_class`, `course_name`, `score_grade`, `major`) VALUES ('4', '160341', '王五', '信管1601', 'C++程序设计教程', '85.00', '信息管理与信息系统');
 INSERT INTO `score` (`score_id`, `stu_num`, `stu_name`, `stu_class`, `course_name`, `score_grade`, `major`) VALUES ('5', '170340', '张三', '计科1701', '计算机组成原理', '69.00', '计算机');
 INSERT INTO `score` (`score_id`, `stu_num`, `stu_name`, `stu_class`, `course_name`, `score_grade`, `major`) VALUES ('6', '170340', '张三', '计科1701', '信息检索', '95.00', '计算机');
 INSERT INTO `score` (`score_id`, `stu_num`, `stu_name`, `stu_class`, `course_name`, `score_grade`, `major`) VALUES ('7', '170340', '张三', '计科1701', '操作系统原理', '89.00', '计算机');
