@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 
 /**
- * 当前登录用户信息（从 JWT 中解析）。
+ * 当前登录用户信息（根据 JWT 查库验证后设置）。
  */
 @Data
 @AllArgsConstructor
