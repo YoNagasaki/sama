@@ -45,10 +45,10 @@
 
         <div v-if="store.roleId === 0 && studentInfo" class="card">
           <div class="card-title">学生档案</div>
-          <el-form ref="studentFormRef" :model="studentForm" label-width="90px" class="narrow-form">
+          <el-form ref="studentFormRef" :model="studentForm" :rules="studentRules" label-width="90px" class="narrow-form">
             <el-row :gutter="16">
               <el-col :span="12">
-                <el-form-item label="性别">
+                <el-form-item label="性别" prop="stuSex">
                   <el-select v-model="studentForm.stuSex" style="width: 100%">
                     <el-option label="男" value="男" />
                     <el-option label="女" value="女" />
@@ -57,22 +57,22 @@
                 </el-form-item>
               </el-col>
               <el-col :span="12">
-                <el-form-item label="年龄">
+                <el-form-item label="年龄" prop="stuAge">
                   <el-input-number v-model="studentForm.stuAge" :min="1" :max="119" style="width: 100%" />
                 </el-form-item>
               </el-col>
               <el-col :span="12">
-                <el-form-item label="班级">
+                <el-form-item label="班级" prop="stuClass">
                   <el-input v-model="studentForm.stuClass" />
                 </el-form-item>
               </el-col>
               <el-col :span="12">
-                <el-form-item label="专业">
+                <el-form-item label="专业" prop="major">
                   <el-input v-model="studentForm.major" />
                 </el-form-item>
               </el-col>
               <el-col :span="12">
-                <el-form-item label="院系">
+                <el-form-item label="院系" prop="department">
                   <el-input v-model="studentForm.department" />
                 </el-form-item>
               </el-col>
@@ -85,10 +85,10 @@
 
         <div v-if="store.roleId === 1 && teacherInfo" class="card">
           <div class="card-title">教师档案</div>
-          <el-form ref="teacherFormRef" :model="teacherForm" label-width="90px" class="narrow-form">
+          <el-form ref="teacherFormRef" :model="teacherForm" :rules="teacherRules" label-width="90px" class="narrow-form">
             <el-row :gutter="16">
               <el-col :span="12">
-                <el-form-item label="性别">
+                <el-form-item label="性别" prop="teaSex">
                   <el-select v-model="teacherForm.teaSex" style="width: 100%">
                     <el-option label="男" value="男" />
                     <el-option label="女" value="女" />
@@ -96,22 +96,22 @@
                 </el-form-item>
               </el-col>
               <el-col :span="12">
-                <el-form-item label="年龄">
+                <el-form-item label="年龄" prop="teaAge">
                   <el-input-number v-model="teacherForm.teaAge" :min="1" :max="119" style="width: 100%" />
                 </el-form-item>
               </el-col>
               <el-col :span="12">
-                <el-form-item label="所任课程">
+                <el-form-item label="所任课程" prop="teaCourse">
                   <el-input v-model="teacherForm.teaCourse" />
                 </el-form-item>
               </el-col>
               <el-col :span="12">
-                <el-form-item label="专业">
+                <el-form-item label="专业" prop="major">
                   <el-input v-model="teacherForm.major" />
                 </el-form-item>
               </el-col>
               <el-col :span="12">
-                <el-form-item label="院系">
+                <el-form-item label="院系" prop="department">
                   <el-input v-model="teacherForm.department" />
                 </el-form-item>
               </el-col>
@@ -169,15 +169,47 @@ const studentInfo = ref(null)
 const teacherInfo = ref(null)
 
 const baseForm = reactive({ userName: '', phone: '' })
-const studentForm = reactive({ stuNum: '', stuName: '', stuSex: '男', stuAge: 20, stuClass: '', major: '', department: '' })
-const teacherForm = reactive({ teaNum: '', teaName: '', teaSex: '男', teaAge: 30, teaCourse: '', major: '', department: '' })
+const studentForm = reactive({ stuSex: '男', stuAge: 20, stuClass: '', major: '', department: '' })
+const teacherForm = reactive({ teaSex: '男', teaAge: 30, teaCourse: '', major: '', department: '' })
 const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
 
 const roleTagType = computed(() => ({ 2: 'danger', 1: 'warning', 0: 'primary' }[store.roleId] || 'info'))
 
 const baseRules = {
-  userName: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
-  phone: [{ pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }]
+  userName: [{ validator: (_, value, done) => {
+    const name = String(value ?? '').trim()
+    if (!name) done(new Error('请输入姓名'))
+    else if (name.length > 30) done(new Error('姓名不能超过 30 个字符'))
+    else done()
+  }, trigger: 'blur' }],
+  phone: [{ validator: (_, value, done) => {
+    const phone = String(value ?? '').trim()
+    done(!phone || /^1[3-9]\d{9}$/.test(phone) ? undefined : new Error('手机号格式不正确'))
+  }, trigger: 'blur' }]
+}
+
+const sexRule = options => ({
+  validator: (_, value, done) => done(options.includes(value) ? undefined : new Error('请选择有效性别')),
+  trigger: 'change'
+})
+const ageRule = {
+  validator: (_, value, done) => done(Number.isInteger(value) && value >= 1 && value <= 119
+    ? undefined : new Error('年龄需为 1-119 的整数')),
+  trigger: 'change'
+}
+const studentRules = {
+  stuSex: [sexRule(['男', '女', '未填写'])],
+  stuAge: [ageRule],
+  stuClass: [{ max: 20, message: '班级不能超过 20 个字符', trigger: 'blur' }],
+  major: [{ max: 30, message: '专业不能超过 30 个字符', trigger: 'blur' }],
+  department: [{ max: 30, message: '院系不能超过 30 个字符', trigger: 'blur' }]
+}
+const teacherRules = {
+  teaSex: [sexRule(['男', '女'])],
+  teaAge: [ageRule],
+  teaCourse: [{ max: 50, message: '所任课程不能超过 50 个字符', trigger: 'blur' }],
+  major: [{ max: 30, message: '专业不能超过 30 个字符', trigger: 'blur' }],
+  department: [{ max: 30, message: '院系不能超过 30 个字符', trigger: 'blur' }]
 }
 
 const validateConfirm = (rule, value, callback) => {
@@ -213,8 +245,6 @@ async function loadRoleInfo() {
       const stu = await getMyStudent()
       studentInfo.value = stu
       Object.assign(studentForm, {
-        stuNum: stu.stuNum,
-        stuName: stu.stuName,
         stuSex: stu.stuSex,
         stuAge: stu.stuAge,
         stuClass: stu.stuClass,
@@ -229,8 +259,6 @@ async function loadRoleInfo() {
       const tea = await getMyTeacher()
       teacherInfo.value = tea
       Object.assign(teacherForm, {
-        teaNum: tea.teaNum,
-        teaName: tea.teaName,
         teaSex: tea.teaSex,
         teaAge: tea.teaAge,
         teaCourse: tea.teaCourse,
@@ -244,14 +272,11 @@ async function loadRoleInfo() {
 }
 
 async function saveBase() {
-  try {
-    await baseFormRef.value.validate()
-  } catch (e) {
-    return
-  }
+  if (savingBase.value || !baseFormRef.value) return
   savingBase.value = true
   try {
-    await updateProfile({ userName: baseForm.userName, phone: baseForm.phone })
+    await baseFormRef.value.validate()
+    await updateProfile({ userName: baseForm.userName.trim(), phone: baseForm.phone.trim() })
     await store.refresh()
     await loadBase()
     await loadRoleInfo()
@@ -264,12 +289,22 @@ async function saveBase() {
 }
 
 async function saveStudent() {
+  if (savingStudent.value || !studentFormRef.value || !studentInfo.value) return
   savingStudent.value = true
   try {
-    await updateMyStudent({ ...studentForm, stuName: baseForm.userName })
-    ElMessage.success('学生档案已保存')
+    await studentFormRef.value.validate()
+    await updateMyStudent({
+      stuName: studentInfo.value.stuName,
+      stuSex: studentForm.stuSex, stuAge: studentForm.stuAge,
+      stuClass: studentForm.stuClass, major: studentForm.major, department: studentForm.department
+    })
     await loadRoleInfo()
-    await loadBase()
+    await store.refresh()
+    Object.assign(profile, {
+      userName: store.profile.userName, userNum: store.profile.userNum,
+      phone: store.profile.phone, roleName: store.profile.roleName
+    })
+    ElMessage.success('学生档案已保存')
   } catch (e) {
     // 提示已处理
   } finally {
@@ -278,12 +313,22 @@ async function saveStudent() {
 }
 
 async function saveTeacher() {
+  if (savingTeacher.value || !teacherFormRef.value || !teacherInfo.value) return
   savingTeacher.value = true
   try {
-    await updateMyTeacher({ ...teacherForm, teaName: baseForm.userName })
-    ElMessage.success('教师档案已保存')
+    await teacherFormRef.value.validate()
+    await updateMyTeacher({
+      teaName: teacherInfo.value.teaName,
+      teaSex: teacherForm.teaSex, teaAge: teacherForm.teaAge,
+      teaCourse: teacherForm.teaCourse, major: teacherForm.major, department: teacherForm.department
+    })
     await loadRoleInfo()
-    await loadBase()
+    await store.refresh()
+    Object.assign(profile, {
+      userName: store.profile.userName, userNum: store.profile.userNum,
+      phone: store.profile.phone, roleName: store.profile.roleName
+    })
+    ElMessage.success('教师档案已保存')
   } catch (e) {
     // 提示已处理
   } finally {
@@ -292,13 +337,10 @@ async function saveTeacher() {
 }
 
 async function savePassword() {
-  try {
-    await pwdFormRef.value.validate()
-  } catch (e) {
-    return
-  }
+  if (savingPwd.value || !pwdFormRef.value) return
   savingPwd.value = true
   try {
+    await pwdFormRef.value.validate()
     await changePassword({ oldPassword: pwdForm.oldPassword, newPassword: pwdForm.newPassword })
     ElMessage.success('密码修改成功，请牢记新密码')
     Object.assign(pwdForm, { oldPassword: '', newPassword: '', confirmPassword: '' })
