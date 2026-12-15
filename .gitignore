@@ -17,3 +17,6 @@ out/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local media (not uploaded to GitHub)
+*.mp4
