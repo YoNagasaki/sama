@@ -37,11 +37,20 @@
 
     <div class="course-filter">
       <el-input v-model="keyword" clearable placeholder="输入课程名称搜索" class="search-input" />
+      <el-select v-model="sortOrder" aria-label="课程排序" class="sort-select">
+        <el-option label="默认顺序" value="default" />
+        <el-option label="课程名称升序" value="nameAsc" />
+        <el-option label="课程名称降序" value="nameDesc" />
+        <el-option label="学分升序" value="creditAsc" />
+        <el-option label="学分降序" value="creditDesc" />
+        <el-option label="日期升序" value="dateAsc" />
+        <el-option label="日期降序" value="dateDesc" />
+      </el-select>
       <span>匹配 {{ filteredCourses.length }} 门课程</span>
     </div>
 
     <div v-loading="loading" class="course-grid">
-      <div v-for="course in filteredCourses" :key="course.courseId" class="course-card">
+      <div v-for="course in displayCourses" :key="course.courseId" class="course-card">
         <div class="course-cover">
           <span class="course-code">{{ course.courseName.slice(0, 2) }}</span>
           <el-tag effect="dark" size="small" round>{{ course.courseCredit }} 学分</el-tag>
@@ -81,10 +90,45 @@ const store = useUserStore()
 const loading = ref(false)
 const courses = ref([])
 const keyword = ref('')
+const sortOrder = ref('default')
 
 const filteredCourses = computed(() => {
   const search = keyword.value.trim().toLowerCase()
   return search ? courses.value.filter(course => course.courseName.toLowerCase().includes(search)) : [...courses.value]
+})
+
+function dateValue(value) {
+  const date = String(value ?? '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  const time = new Date(`${date}T00:00:00Z`)
+  return Number.isNaN(time.getTime()) || time.toISOString().slice(0, 10) !== date ? null : time.getTime()
+}
+
+function compareNumbers(left, right, direction) {
+  if (left === null) return right === null ? 0 : 1
+  if (right === null) return -1
+  return (left - right) * direction
+}
+
+const displayCourses = computed(() => {
+  const result = filteredCourses.value.map((course, index) => ({ course, index }))
+  if (sortOrder.value === 'default') return result.map(item => item.course)
+  const direction = sortOrder.value.endsWith('Desc') ? -1 : 1
+  result.sort((a, b) => {
+    const nameOrder = a.course.courseName.localeCompare(b.course.courseName, 'zh-CN')
+    let order = 0
+    if (sortOrder.value.startsWith('name')) order = nameOrder * direction
+    if (sortOrder.value.startsWith('credit')) {
+      const credit = course => {
+        const value = Number(course.courseCredit)
+        return course.courseCredit == null || !Number.isFinite(value) ? null : value
+      }
+      order = compareNumbers(credit(a.course), credit(b.course), direction)
+    }
+    if (sortOrder.value.startsWith('date')) order = compareNumbers(dateValue(a.course.courseDate), dateValue(b.course.courseDate), direction)
+    return order || nameOrder || a.index - b.index
+  })
+  return result.map(item => item.course)
 })
 
 const totalCredit = computed(() => courses.value.reduce((sum, item) => sum + (item.courseCredit || 0), 0))
@@ -115,6 +159,7 @@ onMounted(async () => {
 }
 
 .search-input { max-width: 320px; }
+.sort-select { width: 160px; }
 
 .stat-card .value.name {
   font-size: 22px;
