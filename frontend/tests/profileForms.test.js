@@ -24,7 +24,8 @@ function page(roleId) {
     useUserStore: () => store,
     ElMessage: { success: message => calls.push(['success', message]) },
     getMe: async () => ({ ...store.profile }),
-    getMyStudent: async () => ({ ...student }), getMyTeacher: async () => ({ ...teacher }),
+    getMyStudent: async () => { calls.push('loadStudent'); return { ...student } },
+    getMyTeacher: async () => { calls.push('loadTeacher'); return { ...teacher } },
     updateProfile: async payload => calls.push(['base', payload]),
     updateMyStudent: async payload => calls.push(['student', payload]),
     updateMyTeacher: async payload => calls.push(['teacher', payload]),
@@ -202,4 +203,50 @@ test('服务端拒绝相同密码后保留输入并允许重试，校验等待�
   assert.equal(p.calls.filter(call => call[0] === 'password').length, 2)
   assert.equal(p.pwdForm.newPassword, '')
   assert.equal(p.savingPwd.value, false)
+})
+
+test('三类角色只加载对应档案，基本资料非法时不提交，修正后可保存', async () => {
+  for (const roleId of [0, 1, 2]) {
+    const p = page(roleId)
+    await p.loadBase(); await p.loadRoleInfo()
+    assert.equal(p.calls.includes('loadStudent'), roleId === 0)
+    assert.equal(p.calls.includes('loadTeacher'), roleId === 1)
+    p.baseForm.phone = '123'
+    await p.saveBase()
+    assert.equal(p.calls.some(call => call[0] === 'base'), false)
+    assert.equal(p.savingBase.value, false)
+    p.baseForm.phone = '13800138000'
+    p.baseForm.userId = 999
+    p.baseForm.roleId = 2
+    await p.saveBase()
+    assert.deepEqual(Object.keys(p.calls.find(call => call[0] === 'base')[1]).sort(), ['phone', 'userName'])
+  }
+  assert.match(source, /v-if="store\.roleId === 0 && studentInfo"/)
+  assert.match(source, /v-if="store\.roleId === 1 && teacherInfo"/)
+})
+
+test('学生与教师档案在异步校验期间防重复保存，接口失败后可重试', async () => {
+  for (const [roleId, saveName, refName, kind] of [
+    [0, 'saveStudent', 'studentFormRef', 'student'],
+    [1, 'saveTeacher', 'teacherFormRef', 'teacher']
+  ]) {
+    const p = page(roleId)
+    await p.loadRoleInfo()
+    let release
+    let validations = 0
+    p[refName].value.validate = () => { validations++; return new Promise(resolve => { release = resolve }) }
+    p.context[roleId === 0 ? 'updateMyStudent' : 'updateMyTeacher'] = async () => {
+      throw new Error('模拟接口失败')
+    }
+    const first = p[saveName]()
+    await p[saveName]()
+    assert.equal(validations, 1)
+    release(); await first
+    assert.equal(p[roleId === 0 ? 'savingStudent' : 'savingTeacher'].value, false)
+    p[refName].value.validate = async () => { validations++ }
+    p.context[roleId === 0 ? 'updateMyStudent' : 'updateMyTeacher'] = async payload => p.calls.push([kind, payload])
+    await p[saveName]()
+    assert.equal(p.calls.filter(call => call[0] === kind).length, 1)
+    assert.equal(validations, 2)
+  }
 })

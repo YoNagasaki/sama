@@ -120,3 +120,15 @@ test('搜索与排序叠加只改变卡片顺序，不发起新请求或更改�
   assert.deepEqual(Array.from(p.displayCourses.value, course => course.courseId), [1, 2, 3])
   assert.equal(p.requests, 1)
 })
+
+test('空列表与单门课程切换所有排序选项都能正常展示', async () => {
+  for (const items of [[], [{ courseId: 7, courseName: '单门课程', courseCredit: 3, courseDate: '2026-12-16' }]]) {
+    const p = page(items)
+    await p.mounted()
+    for (const order of ['default', 'nameAsc', 'nameDesc', 'creditAsc', 'creditDesc', 'dateAsc', 'dateDesc']) {
+      p.sortOrder.value = order
+      assert.deepEqual(Array.from(p.displayCourses.value, course => course.courseId), items.map(course => course.courseId))
+    }
+    assert.equal(p.requests, 1)
+  }
+})
